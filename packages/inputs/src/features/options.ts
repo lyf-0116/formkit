@@ -117,7 +117,7 @@ export function optionValue(
         if (found !== undefined) {
           return found
         }
-      } else if (value == option.value) {
+      } else if (value === option.value) {
         return '__original' in option ? option.__original : option.value
       }
     }
@@ -141,7 +141,7 @@ export function shouldSelect(valueA: unknown, valueB: unknown): boolean {
     (valueA === undefined && valueB === null)
   )
     return false
-  if (valueA == valueB) return true
+  if (valueA === valueB) return true
   if (isPojo(valueA) && isPojo(valueB)) return eq(valueA, valueB)
   return false
 }

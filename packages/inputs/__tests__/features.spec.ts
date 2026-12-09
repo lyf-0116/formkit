@@ -1,7 +1,64 @@
 import { createNode } from '@formkit/core'
 import { createLibraryPlugin } from '../src/index'
 import formatsOptions, { normalizeOptions } from '../src/features/options'
+import { optionValue, shouldSelect } from '../src/features/options'
 import { describe, expect, it } from 'vitest'
+
+describe('shouldSelect keeps distinct types distinct', () => {
+  it('never treats numeric 0 and an empty string as equal', () => {
+    expect(shouldSelect(0, '')).toBe(false)
+    expect(shouldSelect('', 0)).toBe(false)
+    expect(shouldSelect('0', 0)).toBe(false)
+    expect(shouldSelect(0, false)).toBe(false)
+    expect(shouldSelect(false, 0)).toBe(false)
+  })
+  it('matches values only when type and value coincide', () => {
+    expect(shouldSelect(0, 0)).toBe(true)
+    expect(shouldSelect('', '')).toBe(true)
+    expect(shouldSelect('0', '0')).toBe(true)
+    expect(shouldSelect(1, 1)).toBe(true)
+    expect(shouldSelect(false, false)).toBe(true)
+    expect(shouldSelect(true, true)).toBe(true)
+  })
+  it('keeps null, undefined and false separable', () => {
+    // The intentional null/undefined carve-out stays false:
+    expect(shouldSelect(null, undefined)).toBe(false)
+    expect(shouldSelect(undefined, null)).toBe(false)
+    expect(shouldSelect(null, false)).toBe(false)
+    expect(shouldSelect(false, null)).toBe(false)
+    expect(shouldSelect(null, null)).toBe(true)
+    expect(shouldSelect(undefined, undefined)).toBe(true)
+  })
+  it('still deep-compares plain objects', () => {
+    expect(shouldSelect({ a: 1 }, { a: 1 })).toBe(true)
+    expect(shouldSelect({ a: 1 }, { a: 2 })).toBe(false)
+  })
+})
+
+describe('optionValue resolves masks with strict matching', () => {
+  const masked = normalizeOptions([
+    { label: 'Empty', value: '' },
+    { label: 'Zero', value: 0 },
+    { label: 'One', value: 1 },
+  ]) as any[]
+
+  it('maps each mask back to its own original value', () => {
+    expect(optionValue(masked, masked[1].value)).toBe(0)
+    expect(optionValue(masked, masked[2].value)).toBe(1)
+  })
+
+  it('does not let the empty-string option match the numeric-zero mask', () => {
+    // The empty-string option keeps a literal '' value; looking it up must
+    // never return the masked numeric 0 option (and vice versa).
+    expect(optionValue(masked, '')).toBe('')
+    expect(optionValue(masked, masked[1].value)).not.toBe('')
+  })
+
+  it('returns undefined for an unknown mask when asked to', () => {
+    expect(optionValue(masked, '__mask_999', true)).toBeUndefined()
+    expect(optionValue(masked, '__mask_999')).toBe('__mask_999')
+  })
+})
 
 describe('options', () => {
   it('can convert an array of strings', () => {
